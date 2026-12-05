@@ -33,7 +33,7 @@ app.use((err,req,res,next) => {
 // We connect to MongoDB using the URI stored in our .env file.
 // (We will set up the .env file in the next step)
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/letsplay')
-  .then(() => console.log('Connected to MongoDB'))
+  .then(() => {console.log('Connected to MongoDB');require('./services/reminders').start();})
   .catch((err) => console.error('MongoDB connection error:', err));
 
 app.get('/ready', (req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({database: mongoose.connection.readyState === 1}));

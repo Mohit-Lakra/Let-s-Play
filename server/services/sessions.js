@@ -17,7 +17,7 @@ function view(s,userId) {
   const participant=organizer || mine?.status==='confirmed';
   return {...summary(s), organizer, myStatus:mine?.status, invite:mine?.invite,
     members:participant?s.members.filter(m=>organizer || m.status==='confirmed').map(({userId,name,status})=>({userId,name,status})):[],
-    roster:participant?s.roster:null,rosterVersion:s.rosterVersion,outcome:participant?s.outcome:null,remindedAt:mine?.remindedAt};
+    roster:participant?s.roster:null,rosterVersion:s.rosterVersion,outcome:participant?s.outcome:null,remindedAt:s.status==='open' && ['invited','confirmed'].includes(mine?.status)?mine.remindedAt:null};
 }
 async function create(userId,b) {
   const start=new Date(b.start),end=new Date(b.end);
