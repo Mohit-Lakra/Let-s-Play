@@ -25,4 +25,4 @@ jobs:
           script: |
             adb install LetsPlay-debug.apk
             adb shell am start -W -n dev.letsplay.sports/.MainActivity
-            timeout 120 bash -c 'until adb shell uiautomator dump >/dev/null && adb shell cat /sdcard/window.xml | grep -iq "Start Playing Now"; do sleep 3; done'
+            timeout 120 bash -c 'until adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb shell cat /sdcard/window.xml | grep -iq "Start Playing Now"; do sleep 3; done'
