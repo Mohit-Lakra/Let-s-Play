@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import api from '../api';
+import api, { apiOrigin } from '../api';
 
 function Dashboard() {
   const [sport, setSport] = useState('football');
@@ -16,7 +16,7 @@ function Dashboard() {
 
   useEffect(() => {
     // Connect to Socket.io server
-    const newSocket = io('https://lets-play-node-server.onrender.com');
+    const newSocket = io(apiOrigin);
     setSocket(newSocket);
 
     newSocket.on('connect', () => {

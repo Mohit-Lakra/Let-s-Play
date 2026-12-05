@@ -28,6 +28,7 @@ mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/letsplay')
   .then(() => console.log('Connected to MongoDB'))
   .catch((err) => console.error('MongoDB connection error:', err));
 
+app.get('/ready', (req, res) => res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({database: mongoose.connection.readyState === 1}));
 // Basic route to test the server
 app.get('/', (req, res) => {
   res.send('Lets Play API is running');
