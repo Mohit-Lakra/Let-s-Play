@@ -72,4 +72,14 @@ router.post('/:id/feedback',async(req,res)=>{
   });
   res.json(S.view(s,id));
 });
+router.post('/:id/draft',async(req,res)=>{
+  const s=await Session.findById(req.params.id);check(s,'Session unavailable',404);S.owner(s,req.user.userId);S.open(s);
+  const target=await S.member(req.body.playerId,'invited');
+  let factors=[];
+  try { factors=(await matching.candidates(s)).find(c=>c.candidate_id===target.userId)?.top_factors || []; }catch{}
+  const time=s.start.toISOString();
+  let message='Hi '+target.name+', would you like to play '+s.sport+' at '+s.venue+' on '+time+'?';
+  try {({message}=await matching.internal('generate-invite',{candidate_name:target.name,sport:s.sport,proposed_time:time,top_factors:factors}));}catch{}
+  res.json({message,factors});
+});
 module.exports=router;
