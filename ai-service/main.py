@@ -33,8 +33,8 @@ app = FastAPI(title="Let's Play AI Service V2", lifespan=lifespan)
 # This ensures that ONLY our Node.js backend can talk to this AI service.
 # We don't want regular users hitting these heavy AI routes directly.
 async def verify_internal_key(x_internal_key: str = Header(None)):
-    expected_key = os.getenv("INTERNAL_API_KEY", "dev_key_123")
-    if x_internal_key != expected_key:
+    expected_key = os.getenv("INTERNAL_API_KEY")
+    if not expected_key or x_internal_key != expected_key:
         raise HTTPException(status_code=403, detail="Invalid internal API key")
 
 # --- Pydantic Data Models (for validation) ---
@@ -148,3 +148,12 @@ async def api_v2_scouting_report(request: ScoutingReportRequest):
 @app.get("/")
 def health_check():
     return {"status": "AI Service V2 is running"}
+
+from pipelines.history import standings
+
+class HistoryRequest(BaseModel):
+    events: List[dict]
+
+@app.post("/internal/standings", dependencies=[Depends(verify_internal_key)])
+def history(request: HistoryRequest):
+    return standings(request.events)

@@ -55,4 +55,21 @@ for(const [route,apply] of [['outcome',results.record],['verify',results.confirm
     res.json(S.view(session,id));
   });
 }
+const matching=require('../services/matching');
+router.get('/:id/candidates',async(req,res)=>{
+  const s=await Session.findById(req.params.id);
+  check(s,'Session unavailable',404);S.owner(s,req.user.userId);
+  try {res.json(await matching.candidates(s));}
+  catch {res.status(503).json({error:'Ranking is temporarily unavailable. Nearby players can still join.'});}
+});
+router.post('/:id/feedback',async(req,res)=>{
+  const id=req.user.userId,{player,score}=req.body;
+  const s=await S.mutate(req.params.id,id,s=>{
+    check(s.status==='completed' && player!==id && [player,id].every(p=>s.outcome.present.includes(p)),'Only attending peers can give feedback',403);
+    check([25,50,75,100].includes(score),'Choose a sportsmanship rating');
+    s.feedback=s.feedback.filter(f=>f.by!==id || f.player!==player);
+    s.feedback.push({by:id,player,score});
+  });
+  res.json(S.view(s,id));
+});
 module.exports=router;

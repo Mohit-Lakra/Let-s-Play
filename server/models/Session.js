@@ -6,7 +6,7 @@ const schema=new Schema({
   location:{type:{type:String,default:'Point'},coordinates:[Number]}, start:Date,end:Date,timezone:String,
   capacity:Number, status:{type:String,default:'open'}, members:[member],
   roster:{type:Schema.Types.Mixed,default:null}, rosterVersion:{type:Number,default:0},
-  outcome:{type:Schema.Types.Mixed,default:null}, outcomeLog:[Schema.Types.Mixed], series:String
+  outcome:{type:Schema.Types.Mixed,default:null}, feedback:[Schema.Types.Mixed], outcomeLog:[Schema.Types.Mixed], series:String
 },{timestamps:true,optimisticConcurrency:true});
 schema.index({location:'2dsphere'});
 schema.index({organizer:1,creationKey:1},{unique:true});
