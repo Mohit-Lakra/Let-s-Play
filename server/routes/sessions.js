@@ -1,0 +1,50 @@
+const router=require('express').Router();
+const Session=require('../models/Session');
+const S=require('../services/sessions');
+const {check,nearby}=require('../services/discovery');
+router.use(require('../middleware/authMiddleware'));
+router.get('/mine',async(req,res)=>{
+  const id=req.user.userId;
+  res.json((await Session.find({'members.userId':id}).sort({start:-1}).limit(150)).map(s=>S.view(s,id)));
+});
+router.get('/nearby',async(req,res)=>{
+  const q={location:nearby(req.query),status:'open',start:{$gt:new Date()}};
+  if(req.query.sport && req.query.sport!=='all')q.sport=req.query.sport;
+  res.json((await Session.find(q).limit(50)).map(S.summary));
+});
+router.post('/',async(req,res)=>res.status(201).json(S.view(await S.create(req.user.userId,req.body),req.user.userId)));
+router.post('/:id/invite',async(req,res)=>{
+  const id=req.user.userId,{playerId,message}=req.body;
+  check(typeof message==='string' && message.trim() && message.length<=500,'Write an invite of up to 500 characters');
+  const s=await S.mutate(req.params.id,id,async s=>{
+    S.owner(s,id);S.open(s);
+    const existing=s.members.find(m=>m.userId===playerId);
+    if(existing) return false;
+    s.members.push({...await S.member(playerId,'invited'),invite:message.trim()});
+  });
+  res.json(S.view(s,id));
+});
+router.post('/:id/rsvp',async(req,res)=>{
+  const id=req.user.userId,answer=req.body.answer;
+  check(['confirmed','declined','withdrawn'].includes(answer),'Invalid RSVP');
+  const s=await S.mutate(req.params.id,id,async(s,m)=>{
+    if(m?.status===answer)return false;
+    S.open(s);check(id!==s.organizer,'Cancel the session as organizer',409);
+    if(answer==='confirmed'){
+      check(s.members.filter(p=>p.status==='confirmed').length<s.capacity,'Session is full',409);
+      if(m)m.status=answer;else s.members.push(await S.member(id,answer));
+    }else{
+      check(m && (answer==='declined'?m.status==='invited':['confirmed','waiting'].includes(m.status)),'Invalid transition',409);
+      m.status=answer;
+    }
+  });
+  res.json(S.view(s,id));
+});
+router.post('/:id/cancel',async(req,res)=>{
+  const id=req.user.userId;
+  const s=await S.mutate(req.params.id,id,s=>{
+    S.owner(s,id);if(s.status==='cancelled')return false; S.open(s);s.status='cancelled';
+  });
+  res.json(S.view(s,id));
+});
+module.exports=router;

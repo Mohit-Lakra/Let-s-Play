@@ -23,6 +23,11 @@ const requestRoutes = require('./routes/requests');
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/requests', requestRoutes);
+app.use('/api/sessions', require('./routes/sessions'));
+app.use((err,req,res,next) => {
+  const status=err.status || (['ValidationError','CastError'].includes(err.name) ? 400 : 500);
+  res.status(status).json({error:status>=500?'Service temporarily unavailable':err.message});
+});
 
 // Database Connection
 // We connect to MongoDB using the URI stored in our .env file.
