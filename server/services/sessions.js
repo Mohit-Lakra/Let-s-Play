@@ -40,6 +40,8 @@ async function mutate(id,userId,action) {
     if(changed===false) return session;
     try {
       await session.save();
+      const io=require('./sockets').getIo();
+      if(io) io.to(session.members.map(m=>'user:'+m.userId)).emit('session:changed',{id:session.id,version:session.__v});
       return session;
     } catch(e){if(e.name!=='VersionError')throw e;}
   }
