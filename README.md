@@ -2,6 +2,8 @@
 
 Organize a nearby game, invite players, fill both teams, and carry verified results into the next match. The browser and Android app share the same session and account.
 
+[Open the web app](https://mohit-lakra.github.io/Let-s-Play/) · [Download the Android debug APK](https://github.com/Mohit-Lakra/Let-s-Play/releases/download/debug-2b7f5289bad8/LetsPlay-debug.apk) · [All builds and source archives](https://github.com/Mohit-Lakra/Let-s-Play/releases)
+
 ## Run locally
 
 Use Node 24, Python 3.12, and MongoDB 7 or newer. Start MongoDB, then copy `server/.env.example` to `server/.env` and `ai-service/.env.example` to `ai-service/.env`. Set a strong JWT signing secret in Express and the same randomly generated internal key in both files. A generation provider is optional.
