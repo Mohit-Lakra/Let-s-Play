@@ -143,29 +143,8 @@ router.post('/:id/select', authenticate, async (req, res) => {
         const request = await PlayRequest.findById(requestId);
         if (!request) return res.status(404).json({ error: "Request not found" });
 
-        request.status = 'matched';
-        await request.save();
-
-        const match = new Match({
-            requestId: request._id,
-            participantIds: [requesterId, candidateId],
-            sport: request.sport,
-            scheduledTime: request.timeSlot.start,
-            status: 'confirmed'
-        });
-        await match.save();
-
-        // Notify both users in real-time
-        const io = sockets.getIo();
-        io.to(`user:${requesterId}`).emit('match:confirmed', { matchId: match._id });
-        io.to(`user:${candidateId}`).emit('match:confirmed', { matchId: match._id, sport: match.sport, time: match.scheduledTime });
-
-        res.status(200).json({ message: "Match confirmed!", match });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: "Internal server error" });
-    }
+        if (String(request.requesterId) !== requesterId) return res.sendStatus(403);
+        return res.status(409).json({error:'Create a session invite to collect an RSVP'});
+    } catch (err) { res.status(400).json({error:'Invalid request'}); }
 });
-
 module.exports = router;

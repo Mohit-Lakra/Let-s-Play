@@ -9,7 +9,9 @@ const router = express.Router();
 // This route allows a new user to create an account
 router.post('/signup', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const {name,password} = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (typeof name !== 'string' || !name.trim() || name.length > 80 || !/^\S+@\S+\.\S+$/.test(email) || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) return res.status(400).json({error:'Enter a name, a valid email, and an 8–72 byte password'});
 
     // 1. Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -34,13 +36,13 @@ router.post('/signup', async (req, res) => {
     // This token acts like a digital ID card. The user sends it with future requests to prove who they are.
     const token = jwt.sign(
       { userId: newUser._id }, // Payload (data inside the token)
-      process.env.JWT_SECRET || 'fallback_secret', // Secret key to sign the token
+      process.env.JWT_SECRET, // Secret key to sign the token
       { expiresIn: '7d' } // Token expires in 7 days
     );
 
     res.status(201).json({ token, message: 'User created successfully' });
   } catch (error) {
-    console.error('Signup error:', error);
+    if (error.code === 11000) return res.status(409).json({error:'Email already registered'});
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -49,7 +51,9 @@ router.post('/signup', async (req, res) => {
 // This route allows an existing user to log in and get a token
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const {password} = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (typeof password !== 'string') return res.status(400).json({error:'Password required'});
 
     // 1. Find the user by email
     const user = await User.findOne({ email });
@@ -66,7 +70,7 @@ router.post('/login', async (req, res) => {
     // 3. Generate a JWT token
     const token = jwt.sign(
       { userId: user._id },
-      process.env.JWT_SECRET || 'fallback_secret',
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 

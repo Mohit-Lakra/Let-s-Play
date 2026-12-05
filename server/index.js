@@ -8,7 +8,10 @@ const PORT = process.env.PORT || 5000;
 
 // Middleware
 // cors() allows our React frontend (which will run on a different port) to communicate with this backend.
-app.use(cors());
+if (!process.env.JWT_SECRET || !process.env.INTERNAL_API_KEY) throw Error('JWT_SECRET and INTERNAL_API_KEY are required');
+const allowed = (process.env.CLIENT_ORIGINS || 'http://localhost:5173,https://localhost,https://mohit-lakra.github.io').split(',').map(origin => origin.trim());
+const corsOptions = {origin: allowed};
+app.use(cors(corsOptions));
 // express.json() allows us to read JSON data sent in the request body (e.g., when a user signs up).
 app.use(express.json());
 
@@ -38,7 +41,7 @@ app.get('/', (req, res) => {
 const http = require('http');
 const server = http.createServer(app);
 const sockets = require('./services/sockets');
-sockets.init(server);
+sockets.init(server, corsOptions);
 
 // Start the server
 server.listen(PORT, () => {
