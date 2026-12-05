@@ -47,4 +47,12 @@ router.post('/:id/cancel',async(req,res)=>{
   });
   res.json(S.view(s,id));
 });
+const results=require('../services/results');
+for(const [route,apply] of [['outcome',results.record],['verify',results.confirm]]){
+  router.post('/:id/'+route,async(req,res)=>{
+    const id=req.user.userId;
+    const session=await S.mutate(req.params.id,id,s=>apply(s,id,req.body));
+    res.json(S.view(session,id));
+  });
+}
 module.exports=router;
