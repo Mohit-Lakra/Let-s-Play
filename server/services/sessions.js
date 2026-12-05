@@ -25,7 +25,7 @@ async function create(userId,b) {
   check(start>Date.now() && end>start && end-start<=86400000,'Choose a future session of up to one day');
   check(Number.isInteger(b.capacity) && b.capacity>=2 && b.capacity<=40 && b.capacity%2===0,'Choose an even capacity from 2 to 40');
   check(typeof b.key==='string' && /^[\w-]{8,100}$/.test(b.key),'Request key required');
-  const doc={organizer:userId,creationKey:b.key,sport:b.sport,venue:b.venue.trim(),start,end,capacity:b.capacity,
+  const doc={organizer:userId,creationKey:b.key,series:b.series,sport:b.sport,venue:b.venue.trim(),start,end,capacity:b.capacity,
     location:point(b.location),timezone:b.timezone||'UTC',members:[await member(userId,'confirmed')]};
   try {return await Session.create(doc)} catch(e) {
     if(e.code===11000) return Session.findOne({organizer:userId,creationKey:b.key});

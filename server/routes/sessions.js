@@ -12,7 +12,7 @@ router.get('/nearby',async(req,res)=>{
   if(req.query.sport && req.query.sport!=='all')q.sport=req.query.sport;
   res.json((await Session.find(q).limit(50)).map(S.summary));
 });
-router.post('/',async(req,res)=>res.status(201).json(S.view(await S.create(req.user.userId,req.body),req.user.userId)));
+router.post('/',async(req,res)=>res.status(201).json(S.view(await require('../services/series').createSeries(req.user.userId,req.body),req.user.userId)));
 router.post('/:id/invite',async(req,res)=>{
   const id=req.user.userId,{playerId,message}=req.body;
   check(typeof message==='string' && message.trim() && message.length<=500,'Write an invite of up to 500 characters');
