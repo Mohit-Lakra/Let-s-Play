@@ -1,0 +1,28 @@
+name: Android installation
+on:
+  workflow_run:
+    workflows: ['Android APK']
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  launch:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: LetsPlay-debug
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          script: |
+            adb install LetsPlay-debug.apk
+            adb shell am start -W -n dev.letsplay.sports/.MainActivity
+            timeout 120 bash -c 'until adb shell uiautomator dump >/dev/null && adb shell cat /sdcard/window.xml | grep -iq "Start Playing Now"; do sleep 3; done'
