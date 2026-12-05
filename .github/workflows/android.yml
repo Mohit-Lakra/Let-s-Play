@@ -1,0 +1,59 @@
+name: Android APK
+on:
+  push:
+    branches: [main, 'feature/**']
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
+      - run: npm ci && npm run build && npx cap sync android
+        working-directory: client
+        env:
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+      - run: ./gradlew assembleDebug
+        working-directory: client/android
+      - name: Verify package signature and copy APK
+        run: |
+          cp client/android/app/build/outputs/apk/debug/app-debug.apk LetsPlay-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose LetsPlay-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LetsPlay-debug
+          path: LetsPlay-debug.apk
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LetsPlay-debug
+      - name: Publish source and debug APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="debug-${GITHUB_SHA:0:12}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          git archive --prefix=LetsPlay/ -o LetsPlay-source.zip HEAD
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" LetsPlay-debug.apk LetsPlay-source.zip --clobber
+          else
+            gh release create "$tag" LetsPlay-debug.apk LetsPlay-source.zip --target "$GITHUB_SHA" --prerelease --title "Let's Play · Android debug build" --notes "Debug-signed Android APK and matching source. Installing a newer debug build may require uninstalling an earlier build signed by another runner."
+          fi
