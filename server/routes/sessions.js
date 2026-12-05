@@ -31,11 +31,20 @@ router.post('/:id/rsvp',async(req,res)=>{
     if(m?.status===answer)return false;
     S.open(s);check(id!==s.organizer,'Cancel the session as organizer',409);
     if(answer==='confirmed'){
-      check(s.members.filter(p=>p.status==='confirmed').length<s.capacity,'Session is full',409);
-      if(m)m.status=answer;else s.members.push(await S.member(id,answer));
+      const full=s.members.filter(p=>p.status==='confirmed').length>=s.capacity;
+      if(full && m?.status==='waiting')return false;
+      const status=full?'waiting':answer;
+      if(!m){s.members.push(await S.member(id,status));m=s.members[s.members.length-1];}
+      m.status=status;
+      if(full)m.queuedAt=new Date();
     }else{
       check(m && (answer==='declined'?m.status==='invited':['confirmed','waiting'].includes(m.status)),'Invalid transition',409);
+      const freed=m.status==='confirmed';
       m.status=answer;
+      if(freed){
+        const next=s.members.filter(p=>p.status==='waiting').sort((a,b)=>a.queuedAt-b.queuedAt)[0];
+        if(next)next.status='confirmed';
+      }
     }
   });
   res.json(S.view(s,id));
