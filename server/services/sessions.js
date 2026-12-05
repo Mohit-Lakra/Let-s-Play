@@ -38,6 +38,7 @@ async function mutate(id,userId,action) {
     check(session,'Session unavailable',404);
     const changed=await action(session,session.members.find(m=>m.userId===userId));
     if(changed===false) return session;
+    if(session.status==="open") await require("./roster").updateRoster(session);
     try {
       await session.save();
       const io=require('./sockets').getIo();
