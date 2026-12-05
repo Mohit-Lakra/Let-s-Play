@@ -20,6 +20,7 @@ class Candidate(BaseModel):
     candidate_id:str
     distance_km:float
     rating_overall:float
+    behavior:float=50
     reliability:float
     availability_overlap:float
 class Ranking(BaseModel):
