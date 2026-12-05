@@ -13,6 +13,8 @@ async function seed() {
   const password = process.env.DEMO_PASSWORD;
   if (!password || password.length < 10)
     throw Error("Set DEMO_PASSWORD (10+ characters)");
+  const Session = require("../models/Session");
+  await Session.init();
   const passwordHash = await bcrypt.hash(password, 10);
   for (const [i, name] of [
     "Mira",
@@ -42,6 +44,17 @@ async function seed() {
       },
       { upsert: true },
     );
+    if (i === 0) {
+      const start = new Date();
+      start.setUTCDate(start.getUTCDate() + (6 - start.getUTCDay() + 7) % 7);
+      start.setUTCHours(10, 30, 0, 0);
+      if (+start <= Date.now()) start.setUTCDate(start.getUTCDate()+7);
+      await require("../services/sessions").create(user.id, {
+        key: "demo-court-" + start.toISOString().slice(0,10),
+        sport: "badminton", venue: "Community badminton court", capacity: 4,
+        start, end: new Date(+start + 7200000), location: [77.21,28.61], timezone: "Asia/Kolkata"
+      });
+    }
   }
 }
 seed()
