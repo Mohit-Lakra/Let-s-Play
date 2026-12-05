@@ -1,89 +1,31 @@
-const express = require('express');
-const PlayerProfile = require('../models/PlayerProfile');
-const authenticate = require('../middleware/authMiddleware');
-
-const router = express.Router();
-
-// POST /api/profile
-// Create or update the player's profile
-// We use the `authenticate` middleware here. If there is no valid token, the request stops at the middleware.
-router.post('/', authenticate, async (req, res) => {
-  try {
-    const { sports, preferredLocation, availability } = req.body;
-    // req.user is set by the authenticate middleware
-    const userId = req.user.userId;
-
-    // Check if the user already has a profile
-    let profile = await PlayerProfile.findOne({ userId });
-
-    if (profile) {
-      // Update existing profile
-      profile.sports = sports || profile.sports;
-      if (preferredLocation) {
-        profile.preferredLocation = {
-          type: 'Point',
-          coordinates: preferredLocation // [longitude, latitude]
-        };
-      }
-      profile.availability = availability || profile.availability;
-      
-      await profile.save();
-      return res.status(200).json({ message: 'Profile updated', profile });
-    } else {
-      // Create new profile
-      profile = new PlayerProfile({
-        userId,
-        sports,
-        preferredLocation: {
-          type: 'Point',
-          coordinates: preferredLocation
-        },
-        availability
-      });
-
-      await profile.save();
-      return res.status(201).json({ message: 'Profile created', profile });
-    }
-
-  } catch (error) {
-    console.error('Profile error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+const router = require('express').Router();
+const Profile = require('../models/PlayerProfile');
+const auth = require('../middleware/authMiddleware');
+const {check,point,nearby,sports} = require('../services/discovery');
+router.use(auth);
+router.get('/me', async (req,res) => res.json(await Profile.findOne({userId:req.user.userId})));
+router.post('/', async (req,res) => {
+  const body=req.body, updates={};
+  if (body.sports) {
+    check(Array.isArray(body.sports) && body.sports.every(s=>sports.includes(s)), 'Unknown sport');
+    updates.sports=[...new Set(body.sports)];
   }
-});
-
-// GET /api/profile/nearby
-// Fetch players near the user
-router.get('/nearby', authenticate, async (req, res) => {
-  try {
-    const { lng, lat, distance = 50000, sport } = req.query; // default 50km
-    
-    if (!lng || !lat) {
-      return res.status(400).json({ error: 'Longitude and latitude required' });
-    }
-
-    const query = {
-      preferredLocation: {
-        $near: {
-          $geometry: {
-            type: "Point",
-            coordinates: [parseFloat(lng), parseFloat(lat)]
-          },
-          $maxDistance: parseInt(distance)
-        }
-      }
-    };
-
-    if (sport && sport !== 'all') {
-      query.sports = sport;
-    }
-
-    const players = await PlayerProfile.find(query).populate('userId', 'name email').limit(50); // limit to 50 players
-
-    res.status(200).json(players);
-  } catch (error) {
-    console.error('Error fetching nearby players:', error);
-    res.status(500).json({ error: 'Internal server error' });
+  if (body.preferredLocation) updates.preferredLocation=point(body.preferredLocation);
+  if (body.availability) {
+    check(Array.isArray(body.availability) && body.availability.every(a=>[a.startTime,a.endTime].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) && a.startTime<a.endTime), 'Invalid availability');
+    updates.availability=body.availability;
   }
+  const existing=await Profile.findOne({userId:req.user.userId});
+  check(existing || updates.preferredLocation,'Set your location first');
+  const profile=await Profile.findOneAndUpdate({userId:req.user.userId},{$set:updates},{upsert:true,new:true,runValidators:true});
+  res.json(profile);
 });
-
-module.exports = router;
+router.get('/nearby', async (req,res) => {
+  const q={preferredLocation:nearby(req.query),userId:{$ne:req.user.userId}};
+  if (req.query.sport && req.query.sport!=='all') q.sports=req.query.sport;
+  if (req.query.day) q['availability.day']=req.query.day;
+  if (req.query.minSkill) q['ratings.skill']={$gte:Number(req.query.minSkill)};
+  const players=await Profile.find(q).populate('userId','name').limit(50).lean();
+  res.json(players.filter(p=>p.userId).map(p=>({userId:p.userId,sports:p.sports,ratings:p.ratings,area:p.preferredLocation.coordinates.map(v=>Math.round(v*100)/100)})));
+});
+module.exports=router;

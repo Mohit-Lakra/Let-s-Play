@@ -105,7 +105,7 @@ const MapFeature = () => {
             {/* Other players */}
             {players.map((player) => {
               // Note: GeoJSON stores as [lng, lat], but Leaflet expects [lat, lng]
-              const [lng, lat] = player.preferredLocation.coordinates;
+              const [lng, lat] = player.area;
               return (
                 <Marker key={player._id} position={[lat, lng]}>
                   <Popup>
