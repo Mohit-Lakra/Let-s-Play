@@ -1,45 +1,23 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import {signIn} from '../sessionAuth';
+import {useSearchParams} from 'react-router-dom';
 import api from '../api';
 
 function Login() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [isLogin, setIsLogin] = useState(useSearchParams()[0].get('mode')!=='signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const navigate = useNavigate();
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     
     try {
-      if (isLogin) {
-        const res = await api.post('/auth/login', { email, password });
-        localStorage.setItem('token', res.data.token);
-        
-        // Base64 decode JWT payload to get user ID
-        const payload = JSON.parse(atob(res.data.token.split('.')[1]));
-        localStorage.setItem('userId', payload.userId);
-        
-        window.location.href = '/dashboard'; // Force refresh to load auth state
-      } else {
-        const res = await api.post('/auth/signup', { name, email, password });
-        localStorage.setItem('token', res.data.token);
-        
-        const payload = JSON.parse(atob(res.data.token.split('.')[1]));
-        localStorage.setItem('userId', payload.userId);
-        
-        // Also create a default profile so the user can immediately use the app
-        await api.post('/profile', {
-            sports: ['football', 'badminton'],
-            preferredLocation: [-122.4194, 37.7749], // Dummy default: SF coordinates
-            availability: [{ day: 'sat', startTime: '10:00', endTime: '12:00' }]
-        });
-        
-        window.location.href = '/dashboard';
-      }
+      const res=await api.post(isLogin?'/auth/login':'/auth/signup',isLogin?{email,password}:{name,email,password});
+      await signIn(res.data.token);
     } catch (err) {
       setError(err.response?.data?.error || 'An error occurred');
     }
@@ -76,7 +54,7 @@ function Login() {
         />
         <input
             type="password"
-            placeholder="Password"
+            autoComplete={isLogin?"current-password":"new-password"} minLength={isLogin?1:8} placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

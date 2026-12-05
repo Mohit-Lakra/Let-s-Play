@@ -16,7 +16,7 @@ const Landing = () => {
         </div>
         <div className="nav-actions">
           <button className="btn-secondary" onClick={() => navigate('/login')}>Login</button>
-          <button className="btn-primary" onClick={() => navigate('/login')}>Sign Up</button>
+          <button className="btn-primary" onClick={() => navigate('/login?mode=signup')}>Sign Up</button>
         </div>
       </nav>
 
@@ -27,9 +27,9 @@ const Landing = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8 }}
         >
-          <h1 className="gradient-text hero-title">Find Your Perfect Match</h1>
+          <h1 className="gradient-text hero-title">Find your next game.</h1>
           <p className="hero-subtitle">
-            AI-powered sports matchmaking. Find reliable players near you, organized by skill level, reliability, and real-time availability.
+            Find a nearby session, save your spot, and see who’s on your team.
           </p>
           <div className="hero-buttons">
             <button className="btn-primary large" onClick={() => navigate('/login')}>
@@ -48,7 +48,7 @@ const Landing = () => {
           >
             <div className="feature-icon-wrapper blue"><Users /></div>
             <h3>Smart Matchmaking</h3>
-            <p>Our PyTorch Deep Learning model predicts player reliability and skill compatibility to ensure great games.</p>
+            <p>Compare nearby players by distance, availability, and verified game history.</p>
           </motion.div>
           
           <motion.div 
@@ -60,7 +60,7 @@ const Landing = () => {
           >
             <div className="feature-icon-wrapper green"><MapPin /></div>
             <h3>Location Based</h3>
-            <p>Find matches instantly in your neighborhood. Our interactive map shows exactly who is ready to play nearby.</p>
+            <p>Find matches instantly in your neighborhood. Choose your area, sport, and search radius.</p>
           </motion.div>
           
           <motion.div 
@@ -71,8 +71,8 @@ const Landing = () => {
             transition={{ delay: 0.6 }}
           >
             <div className="feature-icon-wrapper purple"><Trophy /></div>
-            <h3>AI Scouting Reports</h3>
-            <p>Mistral GenAI summarizes peer reviews into comprehensive scouting reports before you even step on the court.</p>
+            <h3>Weekly games</h3>
+            <p>Schedule your next few games together, with a separate roster and waitlist for each one.</p>
           </motion.div>
         </div>
       </main>

@@ -1,188 +1,61 @@
-import { useState, useEffect } from 'react';
-import { io } from 'socket.io-client';
-import api, { apiOrigin } from '../api';
-
-function Dashboard() {
-  const [sport, setSport] = useState('football');
-  const [isSearching, setIsSearching] = useState(false);
-  const [candidates, setCandidates] = useState([]);
-  const [matchConfirmed, setMatchConfirmed] = useState(false);
-  const [socket, setSocket] = useState(null);
-  const [currentRequestId, setCurrentRequestId] = useState(null);
-
-  const userId = localStorage.getItem('userId');
-
-  const [userLocation, setUserLocation] = useState(null);
-
-  useEffect(() => {
-    // Connect to Socket.io server
-    const newSocket = io(apiOrigin);
-    setSocket(newSocket);
-
-    newSocket.on('connect', () => {
-      console.log('Connected to socket server');
-      // Join private user room
-      newSocket.emit('join_room', userId);
-    });
-
-    // Listen for AI match results
-    newSocket.on('request:matched', (data) => {
-      console.log('Matches found!', data);
-      setIsSearching(false);
-      setCurrentRequestId(data.requestId);
-      setCandidates(data.candidates);
-    });
-
-    // Listen for match confirmation
-    newSocket.on('match:confirmed', (data) => {
-        setMatchConfirmed(true);
-        setCandidates([]);
-        alert("Match Confirmed! Get ready to play.");
-    });
-
-    // Request Location
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const coords = [position.coords.longitude, position.coords.latitude];
-          setUserLocation(coords);
-          // Update profile with location silently
-          api.post('/profile', { preferredLocation: coords }).catch(e => console.error(e));
-        },
-        (error) => console.error("Error getting location:", error),
-        { enableHighAccuracy: true }
-      );
+import {useEffect,useState,useCallback,useRef} from 'react';
+import {io} from 'socket.io-client';
+import {CalendarDays,Compass,Plus,LogOut,Trophy} from 'lucide-react';
+import api,{apiOrigin} from '../api';
+import {credential,signOut} from '../sessionAuth';
+import Area from './Area';
+import SessionCard from './SessionCard';
+const sports=['football','badminton','tennis','cricket','basketball','volleyball'];
+const days=['mon','tue','wed','thu','fri','sat','sun'];
+export default function Dashboard(){
+  const [tab,setTab]=useState('Games'),[mine,setMine]=useState([]),[near,setNear]=useState([]),[players,setPlayers]=useState([]);
+  const [coords,choose]=useState(null),[sport,setSport]=useState('football'),[radius,setRadius]=useState(15),[day,setDay]=useState(''),[skill,setSkill]=useState(0);
+  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false);
+  const key=useRef(crypto.randomUUID()),generation=useRef(0);
+  const refresh=useCallback(async()=>{
+    const seq=++generation.current;
+    const data=(await api.get('/sessions/mine')).data;
+    if(seq===generation.current){setMine(data);setLoaded(true);}
+    if(coords){
+      const params={lng:coords[0],lat:coords[1],sport,radius,day,minSkill:skill};
+      const [games,people]=await Promise.all([api.get('/sessions/nearby',{params}),api.get('/profile/nearby',{params})]);
+      if(seq===generation.current){setNear(games.data);setPlayers(people.data);}
     }
-
-    return () => newSocket.close();
-  }, [userId]);
-
-  const handlePostRequest = async (e) => {
-    e.preventDefault();
-    setIsSearching(true);
-    setCandidates([]);
-    
-    // Default to New Delhi if user blocked location (just for demo purposes)
-    const locationToUse = userLocation || [77.2090, 28.6139];
-    
-    try {
-      const response = await api.post('/requests', {
-        sport,
-        location: locationToUse,
-        timeSlot: {
-            start: new Date(Date.now() + 86400000), // Tomorrow
-            end: new Date(Date.now() + 93600000)
-        }
-      });
-      
-      if (response.data.message === "Request created, but no nearby candidates found") {
-        setIsSearching(false);
-        alert(`No nearby players found for ${sport}. Try another sport or wait for others to join.`);
-      }
-      // Otherwise, The server will respond via Socket.io when AI ranking is done
-    } catch (err) {
-      console.error(err);
-      setIsSearching(false);
-      alert('Failed to post request. Make sure backend and AI service are running.');
-    }
-  };
-
-  const handleSelectCandidate = async (candidateId) => {
-      try {
-          await api.post(`/requests/${currentRequestId}/select`, { candidateId });
-      } catch(err) {
-          console.error(err);
-          alert('Error confirming match');
-      }
+  },[coords,sport,radius,day,skill]);
+  const fail=e=>setMessage(e.response?.data?.error||'Unable to connect. Check your connection and try again.');
+  useEffect(()=>{let active=true;api.get('/profile/me').then(r=>{if(active&&r.data?.preferredLocation)choose(r.data.preferredLocation.coordinates);}).catch(fail);return()=>{active=false;};},[]);
+  useEffect(()=>{
+    const update=()=>refresh().catch(fail);update();
+    const socket=io(apiOrigin,{auth:{token:credential()}});
+    socket.on('connect',update);socket.on('session:changed',update);window.addEventListener('focus',update);
+    const timer=setInterval(update,60000);
+    return()=>{clearInterval(timer);socket.close();window.removeEventListener('focus',update);};
+  },[refresh]);
+  async function run(task){
+    if(busy)return;setBusy(true);setMessage('');
+    try{await task();await refresh();}catch(e){fail(e);}finally{setBusy(false);}
   }
-
-  return (
-    <div className="animate-fade-in">
-      <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap' }}>
-        
-        {/* Left Column: Post Request */}
-        <div className="glass-card" style={{ flex: '1 1 300px' }}>
-          <h3>Find Players</h3>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-            Tell us what you want to play and our AI will find the best candidates nearby.
-          </p>
-          
-          <form onSubmit={handlePostRequest}>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Select Sport</label>
-            <select value={sport} onChange={(e) => setSport(e.target.value)}>
-              <option value="football">Football (Soccer)</option>
-              <option value="badminton">Badminton</option>
-              <option value="tennis">Tennis</option>
-              <option value="basketball">Basketball</option>
-            </select>
-            
-            <button type="submit" disabled={isSearching} style={{ marginTop: '1rem' }}>
-              {isSearching ? 'AI is Ranking Players...' : 'Find Match'}
-            </button>
-          </form>
-        </div>
-
-        {/* Right Column: Match Feed */}
-        <div style={{ flex: '2 1 400px' }}>
-          <h3>Match Feed</h3>
-          
-          {matchConfirmed && (
-              <div className="glass-card" style={{ borderLeft: '4px solid var(--accent)', marginBottom: '1rem' }}>
-                  <h4 style={{ color: 'var(--accent)', margin: '0 0 0.5rem 0' }}>Match Confirmed!</h4>
-                  <p style={{ margin: 0 }}>You are all set to play {sport}.</p>
-              </div>
-          )}
-
-          {candidates.length === 0 && !isSearching && !matchConfirmed && (
-            <div className="glass-card" style={{ textAlign: 'center', opacity: 0.5 }}>
-              <p>No active requests. Post a request to see candidates.</p>
-            </div>
-          )}
-
-          {candidates.map((c, index) => (
-            <div key={c.userId} className="glass-card animate-fade-in" style={{ marginBottom: '1rem', animationDelay: `${index * 0.1}s` }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                  <h4 style={{ margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    {c.name}
-                    <span style={{ 
-                      fontSize: '0.75rem', 
-                      background: 'var(--primary)', 
-                      padding: '2px 8px', 
-                      borderRadius: '12px' 
-                    }}>
-                      {Math.round(c.score)}% Match
-                    </span>
-                    {c.dlSuccessProbability && (
-                      <span style={{ 
-                        fontSize: '0.75rem', 
-                        background: 'var(--accent)', 
-                        padding: '2px 8px', 
-                        borderRadius: '12px' 
-                      }}>
-                        🧠 PyTorch DL: {Math.round(c.dlSuccessProbability * 100)}% Success Chance
-                      </span>
-                    )}
-                  </h4>
-                  <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0 0 1rem 0', background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px', borderLeft: '3px solid #8b5cf6' }}>
-                    <strong style={{ color: '#c4b5fd', display: 'block', marginBottom: '4px' }}>GenAI Scouting Report:</strong>
-                    "{c.scoutingReport}"
-                  </div>
-                </div>
-                <button 
-                  style={{ width: 'auto', background: 'var(--accent)', padding: '8px 16px', fontSize: '0.9rem' }}
-                  onClick={() => handleSelectCandidate(c.userId)}
-                >
-                  Play
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-        
-      </div>
-    </div>
-  );
+  const tabs=[['Games',CalendarDays],['Discover',Compass],['Organize',Plus]];
+  const gameCard=s=><SessionCard key={s.id} s={s} players={players} run={run}/>;
+  const sportInput=<label>Sport<select value={sport} onChange={e=>setSport(e.target.value)}>{sports.map(s=><option key={s}>{s}</option>)}</select></label>;
+  return <main className="shell"><header><span className="brand"><Trophy/> Let’s Play</span><button className="quiet" onClick={()=>signOut()}><LogOut size={16}/> Sign out</button></header>
+    <nav className="tabs">{tabs.map(([label,Icon])=><button key={label} aria-current={tab===label?'page':undefined} onClick={()=>{setTab(label);setMessage('');}}><Icon size={18}/>{label}</button>)}</nav>
+    <h1>{tab==='Games'?'Your games':tab==='Discover'?'Play nearby':'Organize a game'}</h1>
+    {message&&<p className="notice" role="status">{message}</p>}{busy&&<p role="status">Updating…</p>}
+    {tab==='Games'&&<>{loaded&&!mine.length&&<div className="panel">Your invites and games will appear here. <button onClick={()=>setTab('Discover')}>Find a game</button></div>}<div className="cards">{mine.map(gameCard)}</div></>}
+    {tab!=='Games'&&<div className="panel"><Area coords={coords} onChange={choose} players={tab==='Discover'?players:[]}/></div>}
+    {tab==='Discover'&&<><div className="panel filters">{sportInput}<label>Radius (km)<input type="number" min="1" max="100" value={radius} onChange={e=>setRadius(e.target.value)}/></label>
+    <label>Player availability<select value={day} onChange={e=>setDay(e.target.value)}><option value="">Any day</option>{days.map(d=><option key={d}>{d}</option>)}</select></label>
+    <label>Minimum profile skill<input type="number" min="0" max="100" value={skill} onChange={e=>setSkill(e.target.value)}/></label></div>
+    <h2>Nearby sessions</h2>{!near.length&&<p>{coords?'No open games in this search.':'Select an area to search.'}</p>}<div className="cards">{near.map(s=>gameCard(mine.find(m=>m.id===s.id)||s))}</div>
+    <h2>Players in this area</h2>{players.length?players.map(p=><div className="candidate" key={p.userId._id}><b>{p.userId.name}</b> {p.sports.join(' · ')}</div>):<p>No players in this search.</p>}
+    <form className="panel" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{if(!coords)throw Error('Location required');await api.post('/profile',{preferredLocation:coords,sports:f.getAll('sports'),availability:[{day:f.get('available'),startTime:f.get('from'),endTime:f.get('until')}]});setMessage('Playing preferences saved.');});}}>
+    <h2>My playing preferences</h2><p>Save the selected area, sports and weekly availability.</p>{sports.map(s=><label key={s}><input type="checkbox" name="sports" value={s} defaultChecked={s===sport}/>{s}</label>)}
+    <div className="filters"><label>Day<select name="available">{days.map(d=><option key={d}>{d}</option>)}</select></label><label>From<input required type="time" defaultValue="17:00" name="from"/></label><label>Until<input required type="time" defaultValue="19:00" name="until"/></label></div><button disabled={!coords}>Save preferences</button></form></>}
+    {tab==='Organize'&&<form className="panel" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(async()=>{await api.post('/sessions',{key:key.current,sport,venue:f.get('venue'),location:coords,start:new Date(f.get('start')).toISOString(),end:new Date(f.get('end')).toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,capacity:Number(f.get('capacity')),weeks:Number(f.get('weeks'))});key.current=crypto.randomUUID();setTab('Games');});}}>
+    {sportInput}<label>Public venue<input required maxLength={100} name="venue" placeholder="Court or ground name"/></label>
+    <div className="filters"><label>Starts<input required name="start" type="datetime-local"/></label><label>Ends<input required name="end" type="datetime-local"/></label>
+    <label>Player capacity<input required name="capacity" type="number" min="2" max="40" step="2" defaultValue="4"/></label><label>Weekly occurrences<input name="weeks" required type="number" min="1" max="12" defaultValue="1"/></label></div>
+    <button disabled={!coords||busy}>Create game</button></form>}
+  </main>;
 }
-
-export default Dashboard;
