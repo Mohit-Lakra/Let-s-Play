@@ -1,0 +1,64 @@
+name: Project checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    env:
+      JWT_SECRET: temporary-ci-signing-key
+      INTERNAL_API_KEY: temporary-ci-service-key
+      MONGO_URI: mongodb://127.0.0.1:27017/letsplay_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix server && npm ci --prefix client
+      - run: npm run lint --prefix client && npm run build --prefix client
+      - run: pip install -r ai-service/requirements.txt -r ai-service/requirements-training.txt
+      - run: python -m unittest discover -s ai-service/tests
+      - name: Verify the player journey
+        run: |
+          (cd ai-service && python -m uvicorn main:app --port 8000) &
+          node server/index.js &
+          for i in {1..40}; do
+            if curl -fsS localhost:5000/ready && curl -fsS localhost:8000/; then break; fi
+            sleep 1
+          done
+          node server/tests/journey.js
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: journey
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/configure-pages@v5
+      - run: npm ci --prefix client && npm run build --prefix client
+        env:
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

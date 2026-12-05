@@ -1,28 +1,39 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import Landing from './pages/Landing';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Layout from './components/Layout';
-import MapFeature from './pages/MapFeature';
-import './index.css';
-
-function App() {
-  const isAuthenticated = !!localStorage.getItem('token');
-
+import { useState, useEffect } from "react";
+import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
+import { restore, credential } from "./sessionAuth";
+import Landing from "./pages/Landing";
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+import "./pages/Sessions.css";
+export default function App() {
+  const [auth, setAuth] = useState(undefined);
+  useEffect(() => {
+    const refresh = () => setAuth(credential());
+    restore()
+      .then(refresh)
+      .catch(() => setAuth(null));
+    window.addEventListener("identity", refresh);
+    return () => window.removeEventListener("identity", refresh);
+  }, []);
+  if (auth === undefined)
+    return <main className="shell">Opening Let’s Play…</main>;
   return (
-    <Router>
+    <HashRouter>
       <Routes>
-        <Route path="/" element={isAuthenticated ? <Navigate to="/dashboard" /> : <Landing />} />
-        <Route path="/login" element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />} />
-        
-        {/* Protected Routes wrapped in Layout */}
-        <Route element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/map" element={<MapFeature />} />
-        </Route>
+        <Route
+          path="/"
+          element={auth ? <Navigate to="/dashboard" /> : <Landing />}
+        />
+        <Route
+          path="/login"
+          element={auth ? <Navigate to="/dashboard" /> : <Login />}
+        />
+        <Route
+          path="/dashboard"
+          element={auth ? <Dashboard /> : <Navigate to="/login" />}
+        />
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
-    </Router>
+    </HashRouter>
   );
 }
-
-export default App;
