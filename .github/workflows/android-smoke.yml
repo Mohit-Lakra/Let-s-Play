@@ -3,26 +3,37 @@ on:
   workflow_run:
     workflows: ['Android APK']
     types: [completed]
+  pull_request:
+    paths: ['scripts/android-smoke.mjs', '.github/workflows/android-smoke.yml']
 permissions:
   actions: read
   contents: read
 jobs:
   launch:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    if: github.event_name == 'pull_request' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           name: LetsPlay-debug
+      - if: github.event_name == 'pull_request'
+        name: Exercise the published APK with the updated test
+        run: curl --fail --location --retry 2 -o LetsPlay-debug.apk https://github.com/Mohit-Lakra/Let-s-Play/releases/download/debug-2b7f5289bad8/LetsPlay-debug.apk
       - name: Enable emulator acceleration
         run: sudo chmod a+rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           arch: x86_64
           script: |
             adb install LetsPlay-debug.apk
             adb shell am start -W -n dev.letsplay.sports/.MainActivity
-            timeout 120 bash -c 'until adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb shell cat /sdcard/window.xml | grep -iq "Start Playing Now"; do sleep 3; done'
+            node scripts/android-smoke.mjs || (adb logcat -d -s Capacitor/Console:E chromium:E AndroidRuntime:E | tail -100; exit 1)
