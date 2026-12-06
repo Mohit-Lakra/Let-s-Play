@@ -1,0 +1,30 @@
+name: Hosted Android release verification
+on:
+  push:
+    branches: [verify/hosted-android]
+    paths: ['scripts/android-hosted.mjs', '.github/workflows/android-hosted.yml']
+permissions:
+  contents: read
+jobs:
+  release-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Download the released debug APK
+        run: curl --fail --location --retry 3 -o LetsPlay-debug.apk https://github.com/Mohit-Lakra/Let-s-Play/releases/download/debug-94af0ba7702d/LetsPlay-debug.apk
+      - name: Install Android test driver
+        run: npm install --prefix "$RUNNER_TEMP/android-smoke" playwright-core@1.55.0
+      - name: Enable emulator acceleration
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            adb install LetsPlay-debug.apk
+            adb shell am start -W -n dev.letsplay.sports/.MainActivity
+            PLAYWRIGHT_MODULES="$RUNNER_TEMP/android-smoke" node scripts/android-hosted.mjs
