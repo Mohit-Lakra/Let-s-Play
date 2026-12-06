@@ -12,18 +12,25 @@ function Login() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
 
+  const [pending, setPending] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (pending) return;
+    setPending(true);
     setError("");
 
     try {
       const res = await api.post(
         isLogin ? "/auth/login" : "/auth/signup",
         isLogin ? { email, password } : { name, email, password },
+        { timeout: 90000 },
       );
       await signIn(res.data.token);
     } catch (err) {
-      setError(err.response?.data?.error || "An error occurred");
+      setError(err.response?.data?.error || "Could not reach the sign-in service. Check your connection and try again.");
+    } finally {
+      setPending(false);
     }
   };
 
@@ -74,7 +81,7 @@ function Login() {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <button type="submit">{isLogin ? "Login" : "Sign Up"}</button>
+        <button type="submit" disabled={pending}>{pending ? "Please wait…" : isLogin ? "Login" : "Sign Up"}</button>
       </form>
 
       <p
