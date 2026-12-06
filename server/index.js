@@ -12,7 +12,7 @@ if (!process.env.JWT_SECRET || !process.env.INTERNAL_API_KEY)
   throw Error("JWT_SECRET and INTERNAL_API_KEY are required");
 const allowed = (
   process.env.CLIENT_ORIGINS ||
-  "http://localhost:5173,https://localhost,https://mohit-lakra.github.io"
+  "http://localhost:5173,https://localhost,https://let-s-play-fa9i.vercel.app"
 )
   .split(",")
   .map((origin) => origin.trim());

@@ -2,7 +2,7 @@
 
 Organize a nearby game, invite players, fill both teams, and carry verified results into the next match. The browser and Android app share the same session and account.
 
-[Open the web app](https://mohit-lakra.github.io/Let-s-Play/) · [Download the Android debug APK](https://github.com/Mohit-Lakra/Let-s-Play/releases/download/debug-2b7f5289bad8/LetsPlay-debug.apk) · [All builds and source archives](https://github.com/Mohit-Lakra/Let-s-Play/releases)
+[Open the web app](https://let-s-play-fa9i.vercel.app/) · [Download the Android debug APK](https://github.com/Mohit-Lakra/Let-s-Play/releases/download/debug-2b7f5289bad8/LetsPlay-debug.apk) · [All builds and source archives](https://github.com/Mohit-Lakra/Let-s-Play/releases)
 
 ## Run locally
 
@@ -66,7 +66,7 @@ Player discovery returns rounded map locations. Organizers select a public venue
 | `VITE_API_ORIGIN` | Vite build | Public HTTPS Express origin used by REST and Socket.IO |
 | `MISTRAL_API_KEY` | FastAPI, optional | Generated invite wording |
 
-GitHub Actions builds the Pages site on `main` after project checks. Select **Settings → Pages → Source → GitHub Actions**. The Render blueprint defines Express and FastAPI. Set the MongoDB URI in Render, enable deploys from `main`, and allow the Pages origin and `https://localhost` for Android. The default production API origin is `https://lets-play-node-server.onrender.com`.
+Vercel project `let-s-play-fa9i` publishes the web app from `main`. GitHub Actions runs project checks and builds the Android APK. The Render blueprint defines Express and FastAPI. Set the MongoDB URI in Render and include `https://let-s-play-fa9i.vercel.app` and `https://localhost` in `CLIENT_ORIGINS` for the web and Android clients. The default production API origin is `https://lets-play-node-server.onrender.com`.
 
 ## Android
 
