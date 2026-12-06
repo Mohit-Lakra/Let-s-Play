@@ -8,14 +8,23 @@ const [device] = await _android.devices();
 if (!device) throw new Error("Expected an Android emulator");
 let page;
 try {
-  const webview = await device.webView({ pkg: "dev.letsplay.sports", timeout: 60000 });
-  page = await webview.page();
-  page.setDefaultTimeout(45000);
-  page.on("pageerror", error => console.error("Page error:", error.message));
-  page.on("console", msg => { if (msg.type() === "error") console.error(msg.text()); });
-  console.log("Connected to", page.url());
-  await page.getByRole("button", { name: "Start Playing Now" }).click();
-  await page.locator("input[type=password]").waitFor();
+  // Android can recreate MainActivity while the emulator finishes booting.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const webview = await device.webView({ pkg: "dev.letsplay.sports", timeout: 60000 });
+      page = await webview.page();
+      page.setDefaultTimeout(30000);
+      const signIn = page.locator("input[type=password]");
+      if (!await signIn.isVisible()) {
+        await page.getByRole("button", { name: "Start Playing Now" }).click();
+      }
+      await signIn.waitFor();
+      break;
+    } catch (error) {
+      if (attempt >= 2 || !/closed|detached/i.test(error.message)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+  }
   console.log("Verified Android WebView landing screen and navigation to sign-in.");
 } catch (error) {
   execFileSync("adb", ["shell", "uiautomator", "dump", "/sdcard/window.xml"]);
