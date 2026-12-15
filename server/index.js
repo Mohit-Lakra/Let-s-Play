@@ -26,9 +26,8 @@ const authRoutes = require("./routes/auth");
 const profileRoutes = require("./routes/profile");
 const requestRoutes = require("./routes/requests");
 
-let indexed = false;
 function ready() {
-  return indexed && mongoose.connection.readyState === 1;
+  return mongoose.connection.readyState === 1;
 }
 app.use("/api", (req, res, next) =>
   ready()
@@ -50,24 +49,6 @@ app.use((err, req, res, next) => {
     });
 });
 
-// Database Connection
-// We connect to MongoDB using the URI stored in our .env file.
-// (We will set up the .env file in the next step)
-mongoose
-  .connect(process.env.MONGO_URI || "mongodb://localhost:27017/letsplay")
-  .then(async () => {
-    await Promise.all(
-      Object.values(mongoose.models).map((model) => model.init()),
-    );
-    indexed = true;
-    console.log("Connected to MongoDB");
-    require("./services/reminders").start();
-  })
-  .catch(() => {
-    console.error("Database startup failed");
-    process.exit(1);
-  });
-
 app.get("/ready", (req, res) =>
   res.status(ready() ? 200 : 503).json({ database: ready() }),
 );
@@ -82,7 +63,20 @@ const server = http.createServer(app);
 const sockets = require("./services/sockets");
 sockets.init(server, corsOptions);
 
-// Start the server
-server.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+async function start() {
+  await mongoose.connect(
+    process.env.MONGO_URI || "mongodb://localhost:27017/letsplay",
+  );
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+
+  // Render can route requests as soon as the port opens.
+  server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+    require("./services/reminders").start();
+  });
+}
+
+start().catch(() => {
+  console.error("Database startup failed");
+  process.exit(1);
 });
